@@ -41,3 +41,11 @@ Add `?unlockall` to the address to try all the gear without saving.
 - Calling help is on: the FEED button glows when the birds are showing tail feathers.
 
 Still open: mentor character, final location list, how much aim assist.
+
+## Look
+
+A look pass in `js/render.js`, all plain canvas 2D with textures built once at startup:
+grain and water-surface noise, soft contact shadows, mirrored reflections of the far bank,
+decoys and sitting birds, a glitter path under the sun, rim light and backlit wings on birds,
+dawn mist, additive bloom on the sun and muzzle flash, and a warm grade with a vignette.
+The grade, vignette and grain are in `post()`; delete that call to compare before and after.
