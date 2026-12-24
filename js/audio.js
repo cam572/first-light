@@ -1,8 +1,33 @@
 // All sound is synthesized with WebAudio: no audio files to download.
 let ac, out;
+let primed = false, hush;
 export function initAudio() {
-  if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); out = ac.createGain(); out.gain.value = 0.7; out.connect(ac.destination); }
-  if (ac.state === 'suspended') ac.resume();
+  if (!ac) {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    // iPhone: without this, WebAudio is muted whenever the ring/silent switch is on silent
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    ac = new C(); out = ac.createGain(); out.gain.value = 0.7; out.connect(ac.destination);
+  }
+  if (ac.state !== 'running') { const p = ac.resume(); if (p && p.catch) p.catch(() => { }); }   // 'suspended', or iOS 'interrupted' after a call or app switch
+  if (!primed) {
+    primed = true;
+    try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0); } catch (e) { }
+    // older iOS has no audioSession: a silent looping media element moves the page off the muted "ambient" channel
+    if (!navigator.audioSession && /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) {
+      try {
+        const n = 4410, buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer), w = (o, t) => [...t].forEach((c, i) => buf[o + i] = c.charCodeAt(0));
+        w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+        dv.setUint32(24, 44100, true); dv.setUint32(28, 44100, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, 'data'); dv.setUint32(40, n, true); buf.fill(128, 44);
+        hush = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }))); hush.loop = true; hush.setAttribute('playsinline', ''); hush.play().catch(() => { });
+      } catch (e) { }
+    }
+  } else if (hush && hush.paused) hush.play().catch(() => { });
+}
+// iOS only unlocks audio inside touchend / click / keydown (not pointerdown), and suspends it again
+// after a lock, a call or an app switch, so every one of those gestures re-checks.
+if (typeof document !== 'undefined') {
+  for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(ev, initAudio, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') { const p = ac.resume(); if (p && p.catch) p.catch(() => { }); } });
 }
 function noiseBuf(dur) { const b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
 function noise(t, dur, freq, q, vol, type = 'lowpass', freqEnd) {
