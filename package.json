@@ -1,0 +1,1 @@
+{"type":"module","name":"duck-game","private":true,"scripts":{"start":"node server.js"}}
